@@ -7,11 +7,21 @@ host only what it actually asked for. The dual of the existing
 one closure *out* to many nodes (log-N broadcast); scatter–gather moves one
 derivation graph *out* for building and collects the results *in* (reduce).
 
-> **Status:** design only. Nothing here is implemented. Motivating numbers in
-> §1 were measured on a real fleet build on 2026-09-26; claims about Nix's
-> native behavior cite the Nix manual and nixbuild.net's documentation. The
-> performance claims in §7 are hypotheses the simulator (§8) must confirm
-> before any production code is written.
+> **Status:** no scheduler is implemented here. P0 (§10) has been run by
+> hand with consortium's own tools — `cascade-copy` to ship the graph,
+> one `claw` per level over `pinch` stride sets, guest-to-guest
+> `nix copy --from` — against Nix's own `builders` on a 16/32/64-node fleet
+> of wasm microVMs:
+> [consortium-tests `doc/fanout-wasm.md`](https://github.com/olivecasazza/consortium-tests/blob/master/doc/fanout-wasm.md#distributed-nix-builds-driven-by-consortium),
+> also a buildbot check there (`fanout-wasm-build`). Scatter beat the hub by
+> 1.31× and 1.29× at 32 and 64 nodes and barely (1.04×) at 16, and only the
+> root's output reached the requester. That fleet emulates aarch64 user
+> space, so per-process costs are exaggerated; treat the ratios, not the
+> seconds, as the finding. Motivating numbers in §1 were measured on a real
+> fleet build on 2026-09-26; claims about Nix's native behavior cite the Nix
+> manual, nixbuild.net's documentation, and Nix's source. The performance
+> claims in §7 are hypotheses the simulator (§8) must confirm before any
+> production code is written.
 
 ---
 
@@ -75,6 +85,14 @@ and nixbuild.net's analysis
    been killed was not even noticed until registration finished. Scattering
    the graph also scatters this cost: each node registers its own outputs in
    parallel, and the requester registers only the gathered runtime closure.
+6. **Remote builds are dispatched one at a time.** The requester's worker
+   blocks in `DerivationBuildingGoal::tryBuildHook` on a `readLine` from the
+   build hook, and the hook (`build-remote.cc`) opens the SSH store and calls
+   `connect()` before it answers `# accept`. So builds start one SSH connect
+   apart, and slow builder connects cap the pool at roughly build time ÷
+   connect time, however many machines are listed: measured on the fleet in
+   the status note, one dispatch every 1.56–1.59 s kept only 3–5 of 16–64
+   builders busy.
 
 Existing tools that route around (1) (and, by keeping outputs remote, (5)):
 
