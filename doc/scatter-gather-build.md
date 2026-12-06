@@ -14,10 +14,11 @@ derivation graph *out* for building and collects the results *in* (reduce).
 > of wasm microVMs:
 > [consortium-tests `doc/fanout-wasm.md`](https://github.com/olivecasazza/consortium-tests/blob/master/doc/fanout-wasm.md#distributed-nix-builds-driven-by-consortium),
 > also a buildbot check there (`fanout-wasm-build`). Scatter beat the hub by
-> 1.31× and 1.29× at 32 and 64 nodes and barely (1.04×) at 16, and only the
+> 1.16× and 1.22× at 32 and 64 nodes and lost (0.93×) at 16, and only the
 > root's output reached the requester. That fleet emulates aarch64 user
-> space, so per-process costs are exaggerated; treat the ratios, not the
-> seconds, as the finding. Motivating numbers in §1 were measured on a real
+> space, so per-process costs are exaggerated, and the ratios move with
+> them: on slower guests (Alpine's Nix and OpenSSH packages) the same runs
+> gave 1.04×, 1.31× and 1.29×. Motivating numbers in §1 were measured on a real
 > fleet build on 2026-09-26; claims about Nix's native behavior cite the Nix
 > manual, nixbuild.net's documentation, and Nix's source. The performance
 > claims in §7 are hypotheses the simulator (§8) must confirm before any
@@ -91,8 +92,8 @@ and nixbuild.net's analysis
    `connect()` before it answers `# accept`. So builds start one SSH connect
    apart, and slow builder connects cap the pool at roughly build time ÷
    connect time, however many machines are listed: measured on the fleet in
-   the status note, one dispatch every 1.56–1.59 s kept only 3–5 of 16–64
-   builders busy.
+   the status note, one dispatch every 0.92–0.94 s kept only 4–7 of 16–64
+   builders busy (1.56–1.59 s and 3–5 on its slower guests).
 
 Existing tools that route around (1) (and, by keeping outputs remote, (5)):
 
